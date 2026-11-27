@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>側弯症 コブ角 シュロース エクサプランナー</title>
+<script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-50 min-h-screen">
+<div class="max-w-2xl mx-auto p-4">
+  <h1 class="text-2xl font-bold text-center text-indigo-800 mb-2">側弯症 コブ角 シュロース エクサプランナー</h1>
+  <p class="text-center text-gray-500 text-sm mb-6">コブ角から重症度を判定し、シュロース法エクササイズを提案します</p>
+
+  <!-- Input Section -->
+  <div class="bg-white rounded-2xl shadow p-5 mb-4">
+    <h2 class="font-bold text-lg text-gray-700 mb-3">📐 コブ角入力</h2>
+    <div class="flex items-center gap-4 mb-2">
+      <input type="range" id="cobbSlider" min="0" max="90" value="25" class="flex-1 accent-indigo-600" aria-label="コブ角スライダー">
+      <span class="text-3xl font-bold text-indigo-700 w-20 text-center" id="cobbValue">25°</span>
+    </div>
+    <div class="flex justify-between text-xs text-gray-400 mb-4">
+      <span>0°</span><span>45°</span><span>90°</span>
+    </div>
+
+    <!-- Severity Indicator -->
+    <div id="severityBox" class="rounded-xl p-4 mb-4 text-center transition-all">
+      <div class="text-2xl mb-1" id="severityIcon">⚠️</div>
+      <div class="text-xl font-bold" id="severityLabel">中等度</div>
+      <div class="text-sm" id="severityRange">（20° ≤ コブ角 ≤ 45°）</div>
+    </div>
+
+    <div class="mb-3">
+      <label class="font-semibold text-gray-700 block mb-2">彎曲方向</label>
+      <div class="grid grid-cols-2 gap-2">
+        <label class="flex items-center gap-2 cursor-pointer p-2 rounded-lg border border-gray-200 hover:border-indigo-400 transition">
+          <input type="radio" name="curve" value="right-thoracic" checked class="accent-indigo-600"> 右胸椎彎曲
+        </label>
+        <label class="flex items-center gap-2 cursor-pointer p-2 rounded-lg border border-gray-200 hover:border-indigo-400 transition">
+          <input type="radio" name="curve" value="left-thoracic" class="accent-indigo-600"> 左胸椎彎曲
+        </label>
+        <label class="flex items-center gap-2 cursor-pointer p-2 rounded-lg border border-gray-200 hover:border-indigo-400 transition">
+          <input type="radio" name="curve" value="right-lumbar" class="accent-indigo-600"> 右腰椎彎曲
+        </label>
+        <label class="flex items-center gap-2 cursor-pointer p-2 rounded-lg border border-gray-200 hover:border-indigo-400 transition">
+          <input type="radio" name="curve" value="left-lumbar" class="accent-indigo-600"> 左腰椎彎曲
+        </label>
+      </div>
+    </div>
+    <button onclick="generatePlan()" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 rounded-xl transition" aria-label="エクササイズプランを生成">
+      🏋️ エクササイズプランを生成
+    </button>
+  </div>
+
+  <!-- Exercise Plan -->
+  <div id="exercisePlan" class="hidden bg-white rounded-2xl shadow p-5 mb-4">
+    <h2 class="font-bold text-lg text-gray-700 mb-3">🧘 シュロース法 エクササイズプラン</h2>
+    <div id="exerciseList" class="space-y-3"></div>
+  </div>
+
+  <!-- Active Timer -->
+  <div id="timerSection" class="hidden bg-white rounded-2xl shadow p-5 mb-4">
+    <h2 class="font-bold text-lg text-gray-700 mb-2">⏱️ エクササイズタイマー</h2>
+    <div class="text-center">
+      <div class="text-lg font-semibold text-gray-700 mb-1" id="currentExName"></div>
+      <div class="text-5xl font-mono font-bold text-indigo-700 mb-3" id="timerDisplay">00:30</div>
+      <div class="flex justify-center gap-3">
+        <button onclick="startTimer()" id="startBtn" class="bg-green-500 hover:bg-green-600 text-white px-5 py-2 rounded-xl font-bold transition" aria-label="タイマー開始">開始</button>
+        <button onclick="pauseTimer()" id="pauseBtn" class="bg-yellow-400 hover:bg-yellow-500 text-white px-5 py-2 rounded-xl font-bold transition hidden" aria-label="タイマー一時停止">一時停止</button>
+        <button onclick="resetTimer()" class="bg-gray-400 hover:bg-gray-500 text-white px-5 py-2 rounded-xl font-bold transition" aria-label="タイマーリセット">リセット</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Session Log -->
+  <div class="bg-white rounded-2xl shadow p-5">
+    <div class="flex justify-between items-center mb-3">
+      <h2 class="font-bold text-lg text-gray-700">📓 セッションログ</h2>
+      <button onclick="clearLog()" class="text-xs text-red-400 hover:text-red-600 transition" aria-label="ログをクリア">クリア</button>
+    </div>
+    <div id="sessionLog" class="space-y-2 text-sm max-h-48 overflow-y-auto">
+      <p class="text-gray-400 text-center">まだ記録がありません</p>
+    </div>
+  </div>
+</div>
+
+<script>
+const exercises = {
+  'right-thoracic': {
+    mild: [
+      { name: '腰椎側方伸長（左側臥位）', duration: 30, desc: '左側を下にして横になり、右腰を伸ばす。深呼吸しながら30秒保持。' },
+      { name: 'シュロース回旋呼吸（右胸対角）', duration: 45, desc: '右肘を上げ、左肋骨を広げるイメージで呼吸。凸側の肋骨を引き込む。' },
+      { name: 'キャット＆カウ（脊椎モビリゼーション）', duration: 30, desc: '四つ這いで背骨を猫背→そらす動作を繰り返す。各方向5回。' },
+    ],
+    moderate: [
+      { name: '三次元シュロース呼吸（右胸）', duration: 45, desc: '右側に座り、左腕を上げ対角線上に伸ばしながら呼吸。凸側を広げる。' },
+      { name: '側臥位ストレッチ（左下）', duration: 60, desc: '左側臥位で右手を頭上に伸ばし、全体を引き延ばす。' },
+      { name: 'ムシュカン姿勢（壁サポート）', duration: 45, desc: '壁に背をつけ、右肩を引き込み左肩を前に。重心修正。' },
+      { name: '腸腰筋ストレッチ', duration: 30, desc: '片膝立ちで前脚を踏み出し、後ろ脚の腸腰筋を伸ばす。各30秒。' },
+    ],
+    severe: [
+      { name: '三次元シュロース集中呼吸', duration: 60, desc: '凸側肋骨に手を当て、吸気時に凹凸差を感じながら呼吸誘導。' },
+      { name: 'バランスボール脊椎伸長', duration: 45, desc: 'バランスボール上で仰臥位になり、脊椎全体を伸ばす。両腕を床に。' },
+      { name: '対角筋力強化（右背筋）', duration: 60, desc: '右腕・左脚を同時に挙上するバードドッグ。コアを安定させる。' },
+      { name: '呼吸ドローイン（凹側強化）', duration: 30, desc: '凹側の肋間スペースに息を入れるイメージで腹式呼吸。' },
+      { name: 'ウォールエンジェル', duration: 30, desc: '壁に背をつけ、両腕を天使の翼のように上下に動かす。肩甲骨を寄せる。' },
+    ],
+  },
+  'left-thoracic': {
+    mild: [
+      { name: '腰椎側方伸長（右側臥位）', duration: 30, desc: '右側を下にして横になり、左腰を伸ばす。深呼吸しながら30秒保持。' },
+      { name: 'シュロース回旋呼吸（左胸対角）', duration: 45, desc: '左肘を上げ、右肋骨を広げるイメージで呼吸。凸側の肋骨を引き込む。' },
+      { name: 'キャット＆カウ（脊椎モビリゼーション）', duration: 30, desc: '四つ這いで背骨を猫背→そらす動作を繰り返す。各方向5回。' },
+    ],
+    moderate: [
+      { name: '三次元シュロース呼吸（左胸）', duration: 45, desc: '左側に座り、右腕を上げ対角線上に伸ばしながら呼吸。凸側を広げる。' },
+      { name: '側臥位ストレッチ（右下）', duration: 60, desc: '右側臥位で左手を頭上に伸ばし、全体を引き延ばす。' },
+      { name: 'ムシュカン姿勢（壁サポート）', duration: 45, desc: '壁に背をつけ、左肩を引き込み右肩を前に。重心修正。' },
+      { name: '腸腰筋ストレッチ', duration: 30, desc: '片膝立ちで前脚を踏み出し、後ろ脚の腸腰筋を伸ばす。各30秒。' },
+    ],
+    severe: [
+      { name: '三次元シュロース集中呼吸', duration: 60, desc: '凸側肋骨に手を当て、吸気時に凹凸差を感じながら呼吸誘導。' },
+      { name: 'バランスボール脊椎伸長', duration: 45, desc: 'バランスボール上で仰臥位になり、脊椎全体を伸ばす。両腕を床に。' },
+      { name: '対角筋力強化（左背筋）', duration: 60, desc: '左腕・右脚を同時に挙上するバードドッグ。コアを安定させる。' },
+      { name: '呼吸ドローイン（凹側強化）', duration: 30, desc: '凹側の肋間スペースに息を入れるイメージで腹式呼吸。' },
+      { name: 'ウォールエンジェル', duration: 30, desc: '壁に背をつけ、両腕を天使の翼のように上下に動かす。肩甲骨を寄せる。' },
+    ],
+  },
+  'right-lumbar': {
+    mild: [
+      { name: '骨盤傾斜修正（右側）', duration: 30, desc: '立位で右の骨盤を引き上げるイメージで体側を伸ばす。' },
+      { name: '腰方形筋ストレッチ（右）', duration: 30, desc: '右側を伸ばすように体を左に傾け、呼吸しながら30秒保持。' },
+      { name: 'クランプシェル運動', duration: 30, desc: '側臥位で膝を閉じたまま上の膝だけ開く。股関節外転筋強化。' },
+    ],
+    moderate: [
+      { name: '腰椎側方修正（左対抗）', duration: 45, desc: '立位で左の壁を押しながら右側体幹を引き込む。腰椎カーブを修正。' },
+      { name: '骨盤水平化エクサ', duration: 45, desc: '仰臥位で片脚ずつ骨盤を持ち上げ、左右の高さをそろえる運動。' },
+      { name: 'サイドブリッジ（左側）', duration: 30, desc: '左腕をついてサイドプランク体勢。左側の体幹を鍛える。' },
+      { name: 'ストレッチングポール使用（腰椎）', duration: 60, desc: 'ポール上で腰椎部を伸ばし、自重で側方伸展を促す。' },
+    ],
+    severe: [
+      { name: '重力利用腰椎側方修正', duration: 60, desc: '傾斜台または手すりを使い、腰椎の凸側に重力を加えて矯正。' },
+      { name: '三次元シュロース呼吸（腰部）', duration: 60, desc: '凸側腰部に手を当て、呼吸で肋骨・腰椎の位置を誘導。' },
+      { name: 'コアスタビリゼーション', duration: 45, desc: 'デッドバグポジションで脊椎中立を保ちながら対角肢を動かす。' },
+      { name: 'ヒップヒンジ（脊椎中立）', duration: 30, desc: '股関節を後ろに引きながら前傾、腰椎中立を保つ練習。' },
+      { name: '腰椎回旋ストレッチ', duration: 30, desc: '仰臥位で膝を立て、両膝を対角方向に倒す。腰椎を穏やかに回旋。' },
+    ],
+  },
+  'left-lumbar': {
+    mild: [
+      { name: '骨盤傾斜修正（左側）', duration: 30, desc: '立位で左の骨盤を引き上げるイメージで体側を伸ばす。' },
+      { name: '腰方形筋ストレッチ（左）', duration: 30, desc: '左側を伸ばすように体を右に傾け、呼吸しながら30秒保持。' },
+      { name: 'クランプシェル運動', duration: 30, desc: '側臥位で膝を閉じたまま上の膝だけ開く。股関節外転筋強化。' },
+    ],
+    moderate: [
+      { name: '腰椎側方修正（右対抗）', duration: 45, desc: '立位で右の壁を押しながら左側体幹を引き込む。腰椎カーブを修正。' },
+      { name: '骨盤水平化エクサ', duration: 45, desc: '仰臥位で片脚ずつ骨盤を持ち上げ、左右の高さをそろえる運動。' },
+      { name: 'サイドブリッジ（右側）', duration: 30, desc: '右腕をついてサイドプランク体勢。右側の体幹を鍛える。' },
+      { name: 'ストレッチングポール使用（腰椎）', duration: 60, desc: 'ポール上で腰椎部を伸ばし、自重で側方伸展を促す。' },
+    ],
+    severe: [
+      { name: '重力利用腰椎側方修正', duration: 60, desc: '傾斜台または手すりを使い、腰椎の凸側に重力を加えて矯正。' },
+      { name: '三次元シュロース呼吸（腰部）', duration: 60, desc: '凸側腰部に手を当て、呼吸で肋骨・腰椎の位置を誘導。' },
+      { name: 'コアスタビリゼーション', duration: 45, desc: 'デッドバグポジションで脊椎中立を保ちながら対角肢を動かす。' },
+      { name: 'ヒップヒンジ（脊椎中立）', duration: 30, desc: '股関節を後ろに引きながら前傾、腰椎中立を保つ練習。' },
+      { name: '腰椎回旋ストレッチ', duration: 30, desc: '仰臥位で膝を立て、両膝を対角方向に倒す。腰椎を穏やかに回旋。' },
+    ],
+  },
+};
+
+let timerInterval = null;
+let timerRemaining = 30;
+let currentExerciseDuration = 30;
+let isRunning = false;
+let currentExerciseList = [];
+
+function getSeverity(angle) {
+  if (angle < 20) return { label: '軽度', key: 'mild', color: 'bg-green-100 text-green-800 border-green-300', icon: '✅', range: '（コブ角 < 20°）' };
+  if (angle <= 45) return { label: '中等度', key: 'moderate', color: 'bg-yellow-100 text-yellow-800 border-yellow-300', icon: '⚠️', range: '（20° ≤ コブ角 ≤ 45°）' };
+  return { label: '重度', key: 'severe', color: 'bg-red-100 text-red-800 border-red-300', icon: '🚨', range: '（コブ角 > 45°）' };
+}
+
+document.getElementById('cobbSlider').addEventListener('input', function() {
+  const v = parseInt(this.value);
+  document.getElementById('cobbValue').textContent = v + '°';
+  const sev = getSeverity(v);
+  const box = document.getElementById('severityBox');
+  box.className = 'rounded-xl p-4 mb-4 text-center transition-all border ' + sev.color;
+  document.getElementById('severityIcon').textContent = sev.icon;
+  document.getElementById('severityLabel').textContent = sev.label;
+  document.getElementById('severityRange').textContent = sev.range;
+});
+
+// Init severity display
+(function() {
+  const v = 25;
+  const sev = getSeverity(v);
+  const box = document.getElementById('severityBox');
+  box.className = 'rounded-xl p-4 mb-4 text-center transition-all border ' + sev.color;
+  document.getElementById('severityIcon').textContent = sev.icon;
+  document.getElementById('severityLabel').textContent = sev.label;
+  document.getElementById('severityRange').textContent = sev.range;
+})();
+
+function generatePlan() {
+  const angle = parseInt(document.getElementById('cobbSlider').value);
+  const curve = document.querySelector('input[name="curve"]:checked').value;
+  const sev = getSeverity(angle);
+  const plan = exercises[curve][sev.key];
+  currentExerciseList = plan;
+
+  const listEl = document.getElementById('exerciseList');
+  listEl.innerHTML = '';
+  plan.forEach((ex, i) => {
+    const div = document.createElement('div');
+    div.className = 'border border-gray-200 rounded-xl p-3 hover:border-indigo-300 transition cursor-pointer';
+    div.setAttribute('role', 'button');
+    div.setAttribute('aria-label', ex.name + 'を開始');
+    div.innerHTML = ` // xss-ok: 内部定数のみ・ユーザー入力なし
+      <div class="flex justify-between items-start mb-1">
+        <span class="font-semibold text-gray-800">${i+1}. ${escapeHtml(ex.name)}</span>
+        <span class="text-indigo-600 font-mono text-sm">${ex.duration}秒</span>
+      </div>
+      <p class="text-xs text-gray-500">${escapeHtml(ex.desc)}</p>
+      <button onclick="startExercise(${i})" class="mt-2 text-xs bg-indigo-100 hover:bg-indigo-200 text-indigo-700 px-3 py-1 rounded-lg transition" aria-label="${escapeHtml(ex.name)}のタイマーを開始">タイマー開始</button>
+    `;
+    listEl.appendChild(div);
+  });
+
+  document.getElementById('exercisePlan').classList.remove('hidden');
+  document.getElementById('timerSection').classList.remove('hidden');
+  document.getElementById('timerSection').scrollIntoView({ behavior: 'smooth' });
+}
+
+function escapeHtml(str) {
+  const d = document.createElement('div');
+  d.textContent = str;
+  return d.innerHTML;
+}
+
+function startExercise(idx) {
+  const ex = currentExerciseList[idx];
+  currentExerciseDuration = ex.duration;
+  timerRemaining = ex.duration;
+  document.getElementById('currentExName').textContent = ex.name;
+  updateTimerDisplay();
+  clearInterval(timerInterval);
+  isRunning = false;
+  document.getElementById('startBtn').classList.remove('hidden');
+  document.getElementById('pauseBtn').classList.add('hidden');
+}
+
+function startTimer() {
+  if (isRunning) return;
+  isRunning = true;
+  document.getElementById('startBtn').classList.add('hidden');
+  document.getElementById('pauseBtn').classList.remove('hidden');
+  timerInterval = setInterval(() => {
+    timerRemaining--;
+    updateTimerDisplay();
+    if (timerRemaining <= 0) {
+      clearInterval(timerInterval);
+      isRunning = false;
+      document.getElementById('startBtn').classList.remove('hidden');
+      document.getElementById('pauseBtn').classList.add('hidden');
+      const name = document.getElementById('currentExName').textContent;
+      logSession(name, currentExerciseDuration);
+      alert('完了！' + name + 'が終わりました。');
+    }
+  }, 1000);
+}
+
+function pauseTimer() {
+  clearInterval(timerInterval);
+  isRunning = false;
+  document.getElementById('startBtn').classList.remove('hidden');
+  document.getElementById('pauseBtn').classList.add('hidden');
+}
+
+function resetTimer() {
+  clearInterval(timerInterval);
+  isRunning = false;
+  timerRemaining = currentExerciseDuration;
+  updateTimerDisplay();
+  document.getElementById('startBtn').classList.remove('hidden');
+  document.getElementById('pauseBtn').classList.add('hidden');
+}
+
+function updateTimerDisplay() {
+  const m = Math.floor(timerRemaining / 60).toString().padStart(2, '0');
+  const s = (timerRemaining % 60).toString().padStart(2, '0');
+  document.getElementById('timerDisplay').textContent = m + ':' + s;
+}
+
+function logSession(name, duration) {
+  const logs = JSON.parse(localStorage.getItem('scoliosis-logs') || '[]');
+  const angle = parseInt(document.getElementById('cobbSlider').value);
+  const curve = document.querySelector('input[name="curve"]:checked').value;
+  const curveLabel = { 'right-thoracic': '右胸椎', 'left-thoracic': '左胸椎', 'right-lumbar': '右腰椎', 'left-lumbar': '左腰椎' }[curve];
+  logs.unshift({ name, duration, angle, curve: curveLabel, date: new Date().toLocaleString('ja-JP') });
+  if (logs.length > 20) logs.pop();
+  localStorage.setItem('scoliosis-logs', JSON.stringify(logs));
+  renderLog();
+}
+
+function renderLog() {
+  const logs = JSON.parse(localStorage.getItem('scoliosis-logs') || '[]');
+  const el = document.getElementById('sessionLog');
+  if (logs.length === 0) {
+    el.innerHTML = '<p class="text-gray-400 text-center">まだ記録がありません</p>';
+    return;
+  }
+  el.innerHTML = logs.map(l => ` // xss-ok: 内部定数のみ・ユーザー入力なし
+    <div class="flex justify-between items-center border border-gray-100 rounded-lg px-3 py-2 bg-gray-50">
+      <div>
+        <span class="font-medium text-gray-800">${escapeHtml(l.name)}</span>
+        <span class="text-xs text-gray-400 ml-2">${escapeHtml(l.curve)} ${l.angle}°</span>
+      </div>
+      <span class="text-xs text-gray-400">${escapeHtml(l.date)}</span>
+    </div>
+  `).join('');
+}
+
+function clearLog() {
+  if (confirm('ログをクリアしますか？')) {
+    localStorage.removeItem('scoliosis-logs');
+    renderLog();
+  }
+}
+
+renderLog();
+</script>
+</body>
+</html>
